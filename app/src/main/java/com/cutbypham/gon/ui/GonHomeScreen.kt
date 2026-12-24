@@ -1,12 +1,14 @@
 package com.cutbypham.gon.ui
 
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
+import android.annotation.SuppressLint
+import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,24 +22,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,8 +51,8 @@ import com.cutbypham.gon.ui.theme.DimWhite
 import com.cutbypham.gon.ui.theme.FullWhite
 import com.cutbypham.gon.ui.theme.OledBlack
 import com.cutbypham.gon.ui.theme.SurfaceElevated
-import kotlinx.coroutines.launch
 import kotlin.math.ceil
+import kotlin.math.sqrt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -70,24 +68,15 @@ fun GonHomeScreen(
     val hiddenApps = remember(apps) { apps.filter { it.isHidden } }
 
     var showSheet by remember { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    var lastHidden by remember { mutableStateOf<AppEntry?>(null) }
+
+    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
 
     fun handleHide(app: AppEntry) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        lastHidden = app
         onHide(app)
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val result = snackbarHostState.showSnackbar(
-                message = "Hidden ${app.label}",
-                actionLabel = "Undo",
-                duration = SnackbarDuration.Short
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                onUnhide(app)
-            }
-        }
     }
 
     Box(
@@ -98,29 +87,43 @@ fun GonHomeScreen(
             .navigationBarsPadding()
             .pointerInput(Unit) {
                 var dragSum = 0f
+                var triggered = false
                 detectVerticalDragGestures(
-                    onDragStart = { dragSum = 0f },
-                    onVerticalDrag = { _, dragAmount -> dragSum += dragAmount },
-                    onDragEnd = {
-                        // Swipe up anywhere to open Options / Hidden Apps (clean for 3-button nav)
-                        if (dragSum < -120f) {
-                            showSheet = true
+                    onDragStart = {
+                        dragSum = 0f
+                        triggered = false
+                    },
+                    onVerticalDrag = { _, dragAmount ->
+                        dragSum += dragAmount
+                        if (!triggered) {
+                            when {
+                                // Swipe UP -> open Settings / Hidden Apps immediately (no animation)
+                                dragSum < -90f -> {
+                                    triggered = true
+                                    lastHidden = null
+                                    showSheet = true
+                                }
+                                // Swipe DOWN -> expand Android notification shade
+                                dragSum > 90f -> {
+                                    triggered = true
+                                    expandNotificationShade(context)
+                                }
+                            }
                         }
                     }
                 )
             }
             .combinedClickable(
                 indication = null,
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                onClick = {},
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = { lastHidden = null },
                 onLongClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     showSheet = true
                 }
             )
     ) {
-        // 100% pure app canvas — no clock, no widgets, no bottom bar competing with 3-button nav.
-        // Apps flow bottom-right so most-used sit under the right thumb.
+        // 100% pure app canvas — zero clock, zero widgets, zero animations, zero bottom bar.
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -133,25 +136,50 @@ fun GonHomeScreen(
                     style = appStyle,
                     maxWidth = maxWidth,
                     maxHeight = maxHeight,
-                    onLaunch = onLaunch,
+                    onLaunch = {
+                        lastHidden = null
+                        onLaunch(it)
+                    },
                     onHide = ::handleHide,
                 )
             }
         }
 
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
-        ) { data ->
-            Snackbar(
-                snackbarData = data,
-                containerColor = SurfaceElevated,
-                contentColor = FullWhite,
-                actionColor = FullWhite,
-                shape = RoundedCornerShape(12.dp),
-            )
+        // Instant zero-animation Undo bar when an app is hidden
+        lastHidden?.let { hidden ->
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp, start = 16.dp, end = 16.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SurfaceElevated)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = "Hidden ${hidden.label}",
+                    fontSize = 13.sp,
+                    color = FullWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Text(
+                    text = "Undo",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4ADE80),
+                    modifier = Modifier.clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        onClick = {
+                            onUnhide(hidden)
+                            lastHidden = null
+                        }
+                    )
+                )
+            }
         }
 
         if (showSheet) {
@@ -166,6 +194,45 @@ fun GonHomeScreen(
     }
 }
 
+/**
+ * Places apps radially by Euclidean distance from the bottom-right corner so the
+ * #1, #2, #3, #4 most-used apps form a natural right-thumb arc instead of jumping
+ * across to the far-left edge.
+ */
+private fun placeByThumbZone(
+    apps: List<AppEntry>,
+    columns: Int,
+): List<List<AppEntry?>> {
+    val rowsCount = ceil(apps.size.toFloat() / columns).toInt().coerceAtLeast(1)
+    val grid = Array(rowsCount) { arrayOfNulls<AppEntry>(columns) }
+
+    val targetRow = rowsCount - 1
+    val targetCol = columns - 1
+
+    val slots = buildList {
+        for (r in 0 until rowsCount) {
+            for (c in 0 until columns) {
+                val dr = (targetRow - r).toDouble()
+                val dc = (targetCol - c).toDouble()
+                // Slightly favor bottom rows (natural thumb arc)
+                val dist = sqrt(dr * dr * 1.15 + dc * dc)
+                add(Triple(r, c, dist))
+            }
+        }
+    }.sortedWith(
+        compareBy<Triple<Int, Int, Double>> { it.third }
+            .thenByDescending { it.first }
+            .thenByDescending { it.second }
+    )
+
+    apps.forEachIndexed { index, app ->
+        val (r, c, _) = slots[index]
+        grid[r][c] = app
+    }
+
+    return grid.map { it.toList() }
+}
+
 @Composable
 private fun SingleScreenAppGrid(
     apps: List<AppEntry>,
@@ -178,12 +245,10 @@ private fun SingleScreenAppGrid(
     val count = apps.size
     val columns = when (style) {
         AppStyle.TEXT -> when {
-            count <= 24 -> 3
             count <= 48 -> 3
             else -> 4
         }
         AppStyle.GRID, AppStyle.ICONS -> when {
-            count <= 20 -> 4
             count <= 32 -> 4
             count <= 45 -> 5
             count <= 66 -> 6
@@ -191,7 +256,8 @@ private fun SingleScreenAppGrid(
         }
     }
 
-    val rowsCount = ceil(count.toFloat() / columns).toInt().coerceAtLeast(1)
+    val rows = remember(apps, columns) { placeByThumbZone(apps, columns) }
+    val rowsCount = rows.size
     val rowGap = if (style == AppStyle.TEXT) 6.dp else 8.dp
     val colGap = if (style == AppStyle.TEXT) 6.dp else 4.dp
 
@@ -203,18 +269,11 @@ private fun SingleScreenAppGrid(
     val iconSize = min(cellWidth * 0.78f, (cellHeight - labelReserve).coerceAtLeast(24.dp))
         .coerceIn(26.dp, 56.dp)
 
-    // Group into rows; top partial row gets leading empty slots so the last row
-    // is ALWAYS completely filled and anchored flush against the bottom-right corner.
-    val padCount = (columns - (count % columns)) % columns
-    val padded: List<AppEntry?> = List(padCount) { null } + apps
-    val rows = padded.chunked(columns)
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(rowGap, Alignment.Bottom)
     ) {
-        rows.forEachIndexed { rowIndex, rowItems ->
-            val isHotRow = rowIndex >= rows.size - 2
+        rows.forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(colGap)
@@ -227,15 +286,11 @@ private fun SingleScreenAppGrid(
                                 .height(cellHeight)
                         )
                     } else {
-                        val rankFromEnd = apps.size - 1 - apps.indexOf(app)
-                        val isTopUsed = rankFromEnd < 6 && app.launchCount > 0
-
                         AppCell(
                             app = app,
                             style = style,
                             cellHeight = cellHeight,
                             iconSize = iconSize,
-                            emphasize = isTopUsed || isHotRow,
                             onClick = { onLaunch(app) },
                             onLongClick = { onHide(app) },
                             modifier = Modifier.weight(1f),
@@ -254,18 +309,20 @@ private fun AppCell(
     style: AppStyle,
     cellHeight: Dp,
     iconSize: Dp,
-    emphasize: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val noRipple = remember { MutableInteractionSource() }
+
     when (style) {
         AppStyle.TEXT -> {
             Box(
                 modifier = modifier
                     .height(cellHeight)
-                    .clip(RoundedCornerShape(8.dp))
                     .combinedClickable(
+                        indication = null,
+                        interactionSource = noRipple,
                         onClick = onClick,
                         onLongClick = onLongClick,
                     )
@@ -275,8 +332,8 @@ private fun AppCell(
                 Text(
                     text = app.label,
                     fontSize = 13.sp,
-                    fontWeight = if (emphasize) FontWeight.Medium else FontWeight.Normal,
-                    color = if (emphasize) FullWhite else DimWhite,
+                    fontWeight = if (app.launchCount > 0) FontWeight.Medium else FontWeight.Normal,
+                    color = if (app.launchCount > 0) FullWhite else DimWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.End,
@@ -288,8 +345,9 @@ private fun AppCell(
             Column(
                 modifier = modifier
                     .height(cellHeight)
-                    .clip(RoundedCornerShape(12.dp))
                     .combinedClickable(
+                        indication = null,
+                        interactionSource = noRipple,
                         onClick = onClick,
                         onLongClick = onLongClick,
                     ),
@@ -326,7 +384,7 @@ private fun AppCell(
                         text = app.label,
                         fontSize = 10.sp,
                         lineHeight = 11.sp,
-                        color = if (emphasize) FullWhite else DimWhite,
+                        color = if (app.launchCount > 0) FullWhite else DimWhite,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
@@ -337,5 +395,17 @@ private fun AppCell(
                 }
             }
         }
+    }
+}
+
+@SuppressLint("WrongConstant", "PrivateApi")
+private fun expandNotificationShade(context: Context) {
+    try {
+        val statusBarService = context.getSystemService("statusbar") ?: return
+        val statusBarManager = Class.forName("android.app.StatusBarManager")
+        val expand = statusBarManager.getMethod("expandNotificationsPanel")
+        expand.invoke(statusBarService)
+    } catch (_: Exception) {
+        // Ignore on OEMs that restrict StatusBarManager reflection.
     }
 }

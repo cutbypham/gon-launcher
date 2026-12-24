@@ -4,13 +4,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,11 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +39,9 @@ import com.cutbypham.gon.ui.theme.OledBlack
 import com.cutbypham.gon.ui.theme.SubtleWhite
 import com.cutbypham.gon.ui.theme.SurfaceElevated
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Instant, zero-animation bottom panel for display style and hidden apps.
+ */
 @Composable
 fun HiddenAppsSheet(
     hiddenApps: List<AppEntry>,
@@ -49,38 +50,67 @@ fun HiddenAppsSheet(
     onRestore: (AppEntry) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val noRipple = remember { MutableInteractionSource() }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = SurfaceElevated,
-        contentColor = FullWhite,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 12.dp, bottom = 8.dp)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0x33FFFFFF))
-            )
-        }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x99000000))
+            .clickable(
+                indication = null,
+                interactionSource = noRipple,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.BottomCenter
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .background(SurfaceElevated)
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = {}
+                )
                 .navigationBarsPadding()
-                .padding(bottom = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Settings",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = FullWhite,
+                )
+                Text(
+                    text = "Done",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = FullWhite,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0x1AFFFFFF))
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() },
+                            onClick = onDismiss
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+
             // App style switcher
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Display Style",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
                     color = DimWhite,
                 )
                 Row(
@@ -99,7 +129,11 @@ fun HiddenAppsSheet(
                                     color = if (selected) FullWhite else Color(0x1FFFFFFF),
                                     shape = RoundedCornerShape(10.dp)
                                 )
-                                .clickable { onSelectStyle(style) }
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    onClick = { onSelectStyle(style) }
+                                )
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -128,12 +162,11 @@ fun HiddenAppsSheet(
                 ) {
                     Text(
                         text = "Hidden Apps (${hiddenApps.size})",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
                         color = DimWhite,
                     )
                     Text(
-                        text = "Long-press any app to hide",
+                        text = "Long-press app to hide",
                         fontSize = 11.sp,
                         color = SubtleWhite,
                     )
@@ -143,7 +176,7 @@ fun HiddenAppsSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 24.dp),
+                            .padding(vertical = 20.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -199,7 +232,11 @@ fun HiddenAppsSheet(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(Color(0x1A4ADE80))
-                                        .clickable { onRestore(app) }
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            onClick = { onRestore(app) }
+                                        )
                                         .padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }

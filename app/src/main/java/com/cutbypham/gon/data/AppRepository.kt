@@ -1,5 +1,6 @@
 package com.cutbypham.gon.data
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -63,9 +64,9 @@ class AppRepository(
             }
         }
 
-        // Ascending order: least-used at top-left, most-used at bottom-right (thumb zone)
+        // Descending order: index 0 is #1 most-used (placed in bottom-right thumb arc)
         result.sortedWith(
-            compareBy<AppEntry> { it.launchCount }
+            compareByDescending<AppEntry> { it.launchCount }
                 .thenBy { it.label.lowercase() }
         )
     }
@@ -75,7 +76,8 @@ class AppRepository(
             val launchIntent = context.packageManager.getLaunchIntentForPackage(entry.packageName)
             if (launchIntent != null) {
                 launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launchIntent)
+                val opts = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
+                context.startActivity(launchIntent, opts)
                 prefs.incrementLaunchCount(entry.packageName)
                 true
             } else {
