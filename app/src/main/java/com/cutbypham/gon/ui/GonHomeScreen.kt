@@ -8,7 +8,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -381,19 +384,54 @@ private fun AppCell(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val noRipple = remember { MutableInteractionSource() }
+    // Explicit 300ms hold timer so long-press always feels crisp and never lags.
+    val touchModifier = modifier.pointerInput(app.packageName, app.userHandle) {
+        val touchSlop = 16.dp.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val startPos = down.position
+
+            var movedTooFar = false
+            var released = false
+            withTimeoutOrNull(300L) {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        change.consume()
+                        released = true
+                        break
+                    }
+                    if ((change.position - startPos).getDistance() > touchSlop) {
+                        movedTooFar = true
+                        break
+                    }
+                }
+            }
+
+            if (movedTooFar) return@awaitEachGesture
+
+            if (released) {
+                // Released before 300ms -> instant tap launch
+                onClick()
+            } else {
+                // Held for 300ms -> open menu immediately and consume release
+                onLongClick()
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    change.consume()
+                    if (!change.pressed) break
+                }
+            }
+        }
+    }
 
     when (style) {
         AppStyle.TEXT -> {
             Box(
-                modifier = modifier
+                modifier = touchModifier
                     .height(cellHeight)
-                    .combinedClickable(
-                        indication = null,
-                        interactionSource = noRipple,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
@@ -411,14 +449,8 @@ private fun AppCell(
 
         AppStyle.GRID, AppStyle.ICONS -> {
             Column(
-                modifier = modifier
-                    .height(cellHeight)
-                    .combinedClickable(
-                        indication = null,
-                        interactionSource = noRipple,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    ),
+                modifier = touchModifier
+                    .height(cellHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
