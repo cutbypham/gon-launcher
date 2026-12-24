@@ -198,6 +198,18 @@ class AppRepository(
         }
     }
 
+    fun launchSwipeAction(action: SwipeAction, allApps: List<AppEntry>): Boolean {
+        val entry = allApps.firstOrNull { it.packageName == action.packageName } ?: return false
+        if (action.shortcutId != null) {
+            val cached = getCachedShortcuts(entry)
+                ?.firstOrNull { it.info.id == action.shortcutId }
+            if (cached != null) {
+                return launchShortcut(cached.info, entry.packageName)
+            }
+        }
+        return launch(entry)
+    }
+
     fun openAppInfo(entry: AppEntry) {
         try {
             val intent = Intent(

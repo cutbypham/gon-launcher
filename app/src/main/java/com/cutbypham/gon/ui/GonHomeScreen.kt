@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
 import com.cutbypham.gon.data.AppStyle
 import com.cutbypham.gon.data.ShortcutItem
+import com.cutbypham.gon.data.SwipeAction
+import com.cutbypham.gon.data.SwipeDirection
 import com.cutbypham.gon.data.UpdateState
 import com.cutbypham.gon.ui.components.AppMenuSheet
 import com.cutbypham.gon.ui.components.HiddenAppsSheet
@@ -72,11 +74,15 @@ import kotlin.math.sqrt
 fun GonHomeScreen(
     apps: List<AppEntry>,
     appStyle: AppStyle,
+    swipeLeft: SwipeAction?,
+    swipeRight: SwipeAction?,
     currentVersion: String,
     updateState: UpdateState,
     onCheckUpdate: () -> Unit,
     onOpenUpdate: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit,
+    onSwipeAction: (SwipeAction) -> Unit,
+    onSetSwipeAction: (SwipeDirection, SwipeAction?) -> Unit,
     onGetCachedShortcuts: (AppEntry) -> List<ShortcutItem>?,
     onLoadShortcuts: suspend (AppEntry) -> List<ShortcutItem>,
     onLaunchShortcut: (ShortcutInfo, AppEntry) -> Unit,
@@ -131,26 +137,41 @@ fun GonHomeScreen(
             .background(OledBlack)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .pointerInput(Unit) {
+            .pointerInput(swipeLeft, swipeRight) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    var dragSum = 0f
+                    var dragX = 0f
+                    var dragY = 0f
                     var triggered = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed || change.isConsumed) break
-                        dragSum += change.positionChange().y
-                        if (!triggered && abs(dragSum) > swipeThresholdPx) {
-                            triggered = true
-                            change.consume()
-                            if (dragSum < -swipeThresholdPx) {
-                                // Swipe UP -> open Settings / Hidden Apps immediately (no animation)
-                                lastHidden = null
-                                showSheet = true
-                            } else {
-                                // Swipe DOWN -> expand Android notification shade
-                                expandNotificationShade(context)
+                        val delta = change.positionChange()
+                        dragX += delta.x
+                        dragY += delta.y
+                        if (!triggered) {
+                            val absX = abs(dragX)
+                            val absY = abs(dragY)
+                            if (absY > swipeThresholdPx && absY >= absX) {
+                                triggered = true
+                                change.consume()
+                                if (dragY < 0f) {
+                                    // Swipe UP -> open Settings / Hidden Apps immediately
+                                    lastHidden = null
+                                    showSheet = true
+                                } else {
+                                    // Swipe DOWN -> expand Android notification shade
+                                    expandNotificationShade(context)
+                                }
+                            } else if (absX > swipeThresholdPx && absX > absY) {
+                                triggered = true
+                                change.consume()
+                                val action = if (dragX < 0f) swipeLeft else swipeRight
+                                if (action != null) {
+                                    lastHidden = null
+                                    onSwipeAction(action)
+                                }
                             }
                         }
                     }
@@ -229,13 +250,17 @@ fun GonHomeScreen(
 
         if (showSheet) {
             HiddenAppsSheet(
+                allApps = apps,
                 hiddenApps = hiddenApps,
                 currentStyle = appStyle,
+                swipeLeft = swipeLeft,
+                swipeRight = swipeRight,
                 currentVersion = currentVersion,
                 updateState = updateState,
                 onCheckUpdate = onCheckUpdate,
                 onOpenUpdate = onOpenUpdate,
                 onSelectStyle = onChangeStyle,
+                onSetSwipeAction = onSetSwipeAction,
                 onRestore = onUnhide,
                 onDismiss = { showSheet = false },
             )

@@ -19,6 +19,8 @@ import com.cutbypham.gon.data.AppEntry
 import com.cutbypham.gon.data.AppRepository
 import com.cutbypham.gon.data.AppStyle
 import com.cutbypham.gon.data.LauncherPreferences
+import com.cutbypham.gon.data.SwipeAction
+import com.cutbypham.gon.data.SwipeDirection
 import com.cutbypham.gon.data.UpdateChecker
 import com.cutbypham.gon.data.UpdateState
 import com.cutbypham.gon.ui.GonHomeScreen
@@ -33,6 +35,8 @@ class MainActivity : ComponentActivity() {
 
     private var apps by mutableStateOf<List<AppEntry>>(emptyList())
     private var appStyle by mutableStateOf(AppStyle.ICONS)
+    private var swipeLeft by mutableStateOf<SwipeAction?>(null)
+    private var swipeRight by mutableStateOf<SwipeAction?>(null)
     private var updateState by mutableStateOf<UpdateState>(UpdateState.Idle)
     private var currentVersion by mutableStateOf("0.1.0")
     private var refreshJob: Job? = null
@@ -73,6 +77,8 @@ class MainActivity : ComponentActivity() {
         prefs = LauncherPreferences(this)
         repository = AppRepository(this, prefs)
         appStyle = prefs.getAppStyle()
+        swipeLeft = prefs.getSwipeAction(SwipeDirection.LEFT)
+        swipeRight = prefs.getSwipeAction(SwipeDirection.RIGHT)
         currentVersion = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "0.1.0"
         } catch (_: Exception) {
@@ -90,6 +96,8 @@ class MainActivity : ComponentActivity() {
                 GonHomeScreen(
                     apps = apps,
                     appStyle = appStyle,
+                    swipeLeft = swipeLeft,
+                    swipeRight = swipeRight,
                     currentVersion = currentVersion,
                     updateState = updateState,
                     onCheckUpdate = {
@@ -116,6 +124,24 @@ class MainActivity : ComponentActivity() {
                                     entry
                                 }
                             }
+                        }
+                    },
+                    onSwipeAction = { action ->
+                        if (repository.launchSwipeAction(action, apps)) {
+                            updateInMemory { entry ->
+                                if (entry.packageName == action.packageName) {
+                                    entry.copy(launchCount = entry.launchCount + 1)
+                                } else {
+                                    entry
+                                }
+                            }
+                        }
+                    },
+                    onSetSwipeAction = { dir, action ->
+                        prefs.setSwipeAction(dir, action)
+                        when (dir) {
+                            SwipeDirection.LEFT -> swipeLeft = action
+                            SwipeDirection.RIGHT -> swipeRight = action
                         }
                     },
                     onGetCachedShortcuts = { app -> repository.getCachedShortcuts(app) },

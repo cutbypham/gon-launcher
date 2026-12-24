@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
 import com.cutbypham.gon.data.AppStyle
+import com.cutbypham.gon.data.SwipeAction
+import com.cutbypham.gon.data.SwipeDirection
 import com.cutbypham.gon.data.UpdateState
 import com.cutbypham.gon.ui.theme.DimWhite
 import com.cutbypham.gon.ui.theme.FullWhite
@@ -51,19 +53,24 @@ import com.cutbypham.gon.ui.theme.SurfaceElevated
  */
 @Composable
 fun HiddenAppsSheet(
+    allApps: List<AppEntry>,
     hiddenApps: List<AppEntry>,
     currentStyle: AppStyle,
+    swipeLeft: SwipeAction?,
+    swipeRight: SwipeAction?,
     currentVersion: String,
     updateState: UpdateState,
     onCheckUpdate: () -> Unit,
     onOpenUpdate: (String) -> Unit,
     onSelectStyle: (AppStyle) -> Unit,
+    onSetSwipeAction: (SwipeDirection, SwipeAction?) -> Unit,
     onRestore: (AppEntry) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val noRipple = remember { MutableInteractionSource() }
     val dismissThresholdPx = with(LocalDensity.current) { 36.dp.toPx() }
     var showHiddenList by remember { mutableStateOf(false) }
+    var pickingDirection by remember { mutableStateOf<SwipeDirection?>(null) }
 
     Box(
         modifier = Modifier
@@ -178,6 +185,135 @@ fun HiddenAppsSheet(
                                 color = if (selected) OledBlack else FullWhite,
                                 maxLines = 1,
                             )
+                        }
+                    }
+                }
+            }
+
+            // Swipe Left / Right shortcuts
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Swipe Shortcuts",
+                    fontSize = 12.sp,
+                    color = DimWhite,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        SwipeDirection.LEFT to swipeLeft,
+                        SwipeDirection.RIGHT to swipeRight,
+                    ).forEach { (dir, action) ->
+                        val active = pickingDirection == dir
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) Color(0x26FFFFFF) else Color(0x0DFFFFFF))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (active) FullWhite else Color(0x14FFFFFF),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    onClick = {
+                                        pickingDirection = if (active) null else dir
+                                    }
+                                )
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = dir.title,
+                                fontSize = 10.sp,
+                                color = SubtleWhite,
+                            )
+                            Text(
+                                text = action?.label ?: "None",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = FullWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                pickingDirection?.let { dir ->
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 200.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x0AFFFFFF))
+                            .padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        item(key = "none") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        onClick = {
+                                            onSetSwipeAction(dir, null)
+                                            pickingDirection = null
+                                        }
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "None (disabled)",
+                                    fontSize = 12.sp,
+                                    color = DimWhite,
+                                )
+                            }
+                        }
+                        items(allApps, key = { "${it.userHandle.hashCode()}:${it.packageName}" }) { app ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        onClick = {
+                                            onSetSwipeAction(
+                                                dir,
+                                                SwipeAction(
+                                                    packageName = app.packageName,
+                                                    label = app.label,
+                                                )
+                                            )
+                                            pickingDirection = null
+                                        }
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                app.icon?.let { icon ->
+                                    Image(
+                                        bitmap = icon,
+                                        contentDescription = app.label,
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                }
+                                Text(
+                                    text = app.label,
+                                    fontSize = 13.sp,
+                                    color = FullWhite,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }

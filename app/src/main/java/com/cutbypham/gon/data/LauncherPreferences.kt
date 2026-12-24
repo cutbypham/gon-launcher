@@ -14,6 +14,17 @@ enum class AppStyle(val label: String) {
     }
 }
 
+data class SwipeAction(
+    val packageName: String,
+    val label: String,
+    val shortcutId: String? = null,
+)
+
+enum class SwipeDirection(val keyPrefix: String, val title: String) {
+    LEFT("swipe_left", "Swipe Left"),
+    RIGHT("swipe_right", "Swipe Right"),
+}
+
 /**
  * Lightweight local storage using SharedPreferences (zero extra dependencies,
  * zero special UsageStats permissions required).
@@ -53,6 +64,31 @@ class LauncherPreferences(context: Context) {
 
     fun setAppStyle(style: AppStyle) {
         prefs.edit().putString(KEY_STYLE, style.name).apply()
+    }
+
+    fun getSwipeAction(direction: SwipeDirection): SwipeAction? {
+        val pkg = prefs.getString("${direction.keyPrefix}_pkg", null) ?: return null
+        val label = prefs.getString("${direction.keyPrefix}_label", null) ?: pkg
+        val shortcutId = prefs.getString("${direction.keyPrefix}_shortcut", null)
+        return SwipeAction(packageName = pkg, label = label, shortcutId = shortcutId)
+    }
+
+    fun setSwipeAction(direction: SwipeDirection, action: SwipeAction?) {
+        val editor = prefs.edit()
+        if (action == null) {
+            editor.remove("${direction.keyPrefix}_pkg")
+            editor.remove("${direction.keyPrefix}_label")
+            editor.remove("${direction.keyPrefix}_shortcut")
+        } else {
+            editor.putString("${direction.keyPrefix}_pkg", action.packageName)
+            editor.putString("${direction.keyPrefix}_label", action.label)
+            if (action.shortcutId != null) {
+                editor.putString("${direction.keyPrefix}_shortcut", action.shortcutId)
+            } else {
+                editor.remove("${direction.keyPrefix}_shortcut")
+            }
+        }
+        editor.apply()
     }
 
     private companion object {
