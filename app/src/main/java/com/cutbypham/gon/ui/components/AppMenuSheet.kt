@@ -1,6 +1,7 @@
 package com.cutbypham.gon.ui.components
 
 import android.content.pm.ShortcutInfo
+import com.cutbypham.gon.data.ShortcutItem
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,7 +45,7 @@ import com.cutbypham.gon.ui.theme.SurfaceElevated
 @Composable
 fun AppMenuSheet(
     app: AppEntry,
-    shortcuts: List<ShortcutInfo>,
+    shortcuts: List<ShortcutItem>,
     onLaunchShortcut: (ShortcutInfo) -> Unit,
     onAppInfo: () -> Unit,
     onHide: () -> Unit,
@@ -131,17 +132,15 @@ fun AppMenuSheet(
                 )
             }
 
-            // Quick Actions (Android Shortcuts)
+            // Quick Actions (Android Shortcuts with icons)
             if (shortcuts.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     shortcuts.forEach { shortcut ->
-                        val title = shortcut.shortLabel?.toString()
-                            ?: shortcut.longLabel?.toString()
-                            ?: return@forEach
                         MenuRow(
-                            label = title,
+                            label = shortcut.label,
                             color = FullWhite,
-                            onClick = { onLaunchShortcut(shortcut) }
+                            icon = shortcut.icon,
+                            onClick = { onLaunchShortcut(shortcut.info) }
                         )
                     }
                 }
@@ -166,9 +165,10 @@ fun AppMenuSheet(
 private fun MenuRow(
     label: String,
     color: Color,
+    icon: androidx.compose.ui.graphics.ImageBitmap? = null,
     onClick: () -> Unit,
 ) {
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -178,9 +178,19 @@ private fun MenuRow(
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        contentAlignment = Alignment.CenterStart
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (icon != null) {
+            Image(
+                bitmap = icon,
+                contentDescription = label,
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(6.dp))
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+        }
         Text(
             text = label,
             fontSize = 14.sp,

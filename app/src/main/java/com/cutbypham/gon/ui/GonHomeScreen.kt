@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
 import com.cutbypham.gon.data.AppStyle
+import com.cutbypham.gon.data.ShortcutItem
 import com.cutbypham.gon.ui.components.AppMenuSheet
 import com.cutbypham.gon.ui.components.HiddenAppsSheet
 import com.cutbypham.gon.ui.theme.DimWhite
@@ -62,7 +63,7 @@ fun GonHomeScreen(
     apps: List<AppEntry>,
     appStyle: AppStyle,
     onLaunch: (AppEntry) -> Unit,
-    onLoadShortcuts: (AppEntry) -> List<ShortcutInfo>,
+    onLoadShortcuts: (AppEntry) -> List<ShortcutItem>,
     onLaunchShortcut: (ShortcutInfo, AppEntry) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
@@ -75,7 +76,7 @@ fun GonHomeScreen(
 
     var showSheet by remember { mutableStateOf(false) }
     var menuApp by remember { mutableStateOf<AppEntry?>(null) }
-    var menuShortcuts by remember { mutableStateOf<List<ShortcutInfo>>(emptyList()) }
+    var menuShortcuts by remember { mutableStateOf<List<ShortcutItem>>(emptyList()) }
     var lastHidden by remember { mutableStateOf<AppEntry?>(null) }
 
     val context = LocalContext.current

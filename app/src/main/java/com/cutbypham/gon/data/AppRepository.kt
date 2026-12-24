@@ -27,6 +27,12 @@ data class AppEntry(
     val userHandle: UserHandle,
 )
 
+data class ShortcutItem(
+    val info: ShortcutInfo,
+    val label: String,
+    val icon: ImageBitmap?,
+)
+
 class AppRepository(
     private val context: Context,
     private val prefs: LauncherPreferences,
@@ -94,7 +100,7 @@ class AppRepository(
         }
     }
 
-    fun getShortcuts(entry: AppEntry): List<ShortcutInfo> {
+    fun getShortcuts(entry: AppEntry): List<ShortcutItem> {
         return try {
             val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
             if (!launcherApps.hasShortcutHostPermission()) return emptyList()
@@ -107,8 +113,22 @@ class AppRepository(
                 )
                 setPackage(entry.packageName)
             }
+            val densityDpi = context.resources.displayMetrics.densityDpi
             launcherApps.getShortcuts(query, entry.userHandle)
                 ?.take(5)
+                ?.mapNotNull { info ->
+                    val label = info.shortLabel?.toString()
+                        ?: info.longLabel?.toString()
+                        ?: return@mapNotNull null
+                    val icon = try {
+                        launcherApps.getShortcutIconDrawable(info, densityDpi)
+                            ?.toBitmap(width = 96, height = 96, config = Bitmap.Config.ARGB_8888)
+                            ?.asImageBitmap()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    ShortcutItem(info = info, label = label, icon = icon)
+                }
                 ?: emptyList()
         } catch (_: Exception) {
             emptyList()
