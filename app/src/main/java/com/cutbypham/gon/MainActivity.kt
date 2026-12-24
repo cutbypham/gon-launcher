@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private var swipeRight by mutableStateOf<SwipeAction?>(null)
     private var updateState by mutableStateOf<UpdateState>(UpdateState.Idle)
     private var currentVersion by mutableStateOf("0.1.0")
+    private var homePressTick by mutableStateOf(0)
     private var refreshJob: Job? = null
 
     private val packageCallback = object : LauncherApps.Callback() {
@@ -98,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     appStyle = appStyle,
                     swipeLeft = swipeLeft,
                     swipeRight = swipeRight,
+                    homePressTick = homePressTick,
                     currentVersion = currentVersion,
                     updateState = updateState,
                     onCheckUpdate = {
@@ -178,6 +180,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        homePressTick++
     }
 
     override fun onDestroy() {

@@ -76,6 +76,7 @@ fun GonHomeScreen(
     appStyle: AppStyle,
     swipeLeft: SwipeAction?,
     swipeRight: SwipeAction?,
+    homePressTick: Int,
     currentVersion: String,
     updateState: UpdateState,
     onCheckUpdate: () -> Unit,
@@ -108,6 +109,14 @@ fun GonHomeScreen(
     BackHandler(enabled = showSheet || menuApp != null) {
         menuApp = null
         showSheet = false
+    }
+
+    // Pressing Home button (●) while an overlay is open also closes it
+    LaunchedEffect(homePressTick) {
+        if (homePressTick > 0) {
+            menuApp = null
+            showSheet = false
+        }
     }
 
     // If already preloaded, show instantly on frame 0; only hit IO on cache miss.
