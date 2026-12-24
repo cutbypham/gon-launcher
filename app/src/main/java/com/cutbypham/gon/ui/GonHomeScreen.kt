@@ -118,10 +118,10 @@ fun GonHomeScreen(
                                     lastHidden = null
                                     showSheet = true
                                 }
-                                // Swipe DOWN -> expand Quick Settings panel (Wi-Fi, Bluetooth, etc.) in 1 swipe
+                                // Swipe DOWN -> expand Android notification shade
                                 dragSum > 90f -> {
                                     triggered = true
-                                    expandQuickSettings(context)
+                                    expandNotificationShade(context)
                                 }
                             }
                         }
@@ -435,15 +435,11 @@ private fun AppCell(
 }
 
 @SuppressLint("WrongConstant", "PrivateApi")
-private fun expandQuickSettings(context: Context) {
+private fun expandNotificationShade(context: Context) {
     try {
         val statusBarService = context.getSystemService("statusbar") ?: return
         val statusBarManager = Class.forName("android.app.StatusBarManager")
-        try {
-            statusBarManager.getMethod("expandSettingsPanel").invoke(statusBarService)
-        } catch (_: Exception) {
-            statusBarManager.getMethod("expandNotificationsPanel").invoke(statusBarService)
-        }
+        statusBarManager.getMethod("expandNotificationsPanel").invoke(statusBarService)
     } catch (_: Exception) {
         // Ignore on OEMs that restrict StatusBarManager reflection.
     }
