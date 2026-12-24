@@ -5,7 +5,9 @@ A clean, fast, distraction-free Android home screen launcher built with **Kotlin
 > *Gọn* (Vietnamese) — neat, tidy, clutter-free.
 
 <p align="center">
-  <img src="docs/screenshot.jpg" width="280" alt="Gon: Minimalist Launcher home screen" />
+  <img src="docs/screenshot.jpg" width="240" alt="Gon: Minimalist Launcher home screen" />
+  <img src="docs/screenshot-2.jpg" width="240" alt="Gon: Long-press quick actions menu" />
+  <img src="docs/screenshot-3.jpg" width="240" alt="Gon: Settings & Hidden Apps" />
 </p>
 
 ## Features (v1)
