@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
@@ -58,6 +59,7 @@ fun HiddenAppsSheet(
     onDismiss: () -> Unit,
 ) {
     val noRipple = remember { MutableInteractionSource() }
+    val dismissThresholdPx = with(LocalDensity.current) { 36.dp.toPx() }
 
     Box(
         modifier = Modifier
@@ -73,7 +75,7 @@ fun HiddenAppsSheet(
                     },
                     onVerticalDrag = { _, dragAmount ->
                         dragSum += dragAmount
-                        if (!dismissed && dragSum > 70f) {
+                        if (!dismissed && dragSum > dismissThresholdPx) {
                             dismissed = true
                             onDismiss()
                         }

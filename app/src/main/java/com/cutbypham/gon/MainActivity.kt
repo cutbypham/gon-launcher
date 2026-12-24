@@ -23,6 +23,7 @@ import com.cutbypham.gon.data.UpdateChecker
 import com.cutbypham.gon.data.UpdateState
 import com.cutbypham.gon.ui.GonHomeScreen
 import com.cutbypham.gon.ui.theme.GonTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -34,11 +35,21 @@ class MainActivity : ComponentActivity() {
     private var appStyle by mutableStateOf(AppStyle.ICONS)
     private var updateState by mutableStateOf<UpdateState>(UpdateState.Idle)
     private var currentVersion by mutableStateOf("0.1.0")
+    private var refreshJob: Job? = null
 
     private val packageCallback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String?, user: UserHandle?) = refreshApps()
+        override fun onPackageRemoved(packageName: String?, user: UserHandle?) {
+            repository.evictIcon(packageName, user)
+            refreshApps()
+        }
+
         override fun onPackageAdded(packageName: String?, user: UserHandle?) = refreshApps()
-        override fun onPackageChanged(packageName: String?, user: UserHandle?) = refreshApps()
+
+        override fun onPackageChanged(packageName: String?, user: UserHandle?) {
+            repository.evictIcon(packageName, user)
+            refreshApps()
+        }
+
         override fun onPackagesAvailable(
             packageNames: Array<out String>?,
             user: UserHandle?,
@@ -98,24 +109,40 @@ class MainActivity : ComponentActivity() {
                     },
                     onLaunch = { app ->
                         if (repository.launch(app)) {
-                            refreshApps()
+                            updateInMemory { entry ->
+                                if (entry.packageName == app.packageName && entry.userHandle == app.userHandle) {
+                                    entry.copy(launchCount = entry.launchCount + 1)
+                                } else {
+                                    entry
+                                }
+                            }
                         }
                     },
                     onLoadShortcuts = { app -> repository.getShortcuts(app) },
                     onLaunchShortcut = { shortcut, app ->
                         if (repository.launchShortcut(shortcut, app.packageName)) {
-                            refreshApps()
+                            updateInMemory { entry ->
+                                if (entry.packageName == app.packageName && entry.userHandle == app.userHandle) {
+                                    entry.copy(launchCount = entry.launchCount + 1)
+                                } else {
+                                    entry
+                                }
+                            }
                         }
                     },
                     onAppInfo = { app -> repository.openAppInfo(app) },
                     onUninstall = { app -> repository.uninstall(app) },
                     onHide = { app ->
                         repository.hide(app.packageName)
-                        refreshApps()
+                        updateInMemory { entry ->
+                            if (entry.packageName == app.packageName) entry.copy(isHidden = true) else entry
+                        }
                     },
                     onUnhide = { app ->
                         repository.unhide(app.packageName)
-                        refreshApps()
+                        updateInMemory { entry ->
+                            if (entry.packageName == app.packageName) entry.copy(isHidden = false) else entry
+                        }
                     },
                     onChangeStyle = { style ->
                         prefs.setAppStyle(style)
@@ -126,18 +153,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        refreshApps()
-    }
-
     override fun onDestroy() {
         launcherAppsService?.unregisterCallback(packageCallback)
         super.onDestroy()
     }
 
+    private fun updateInMemory(transform: (AppEntry) -> AppEntry) {
+        apps = apps.map(transform).sortedWith(
+            compareByDescending<AppEntry> { it.launchCount }
+                .thenBy { it.label.lowercase() }
+        )
+    }
+
     private fun refreshApps() {
-        lifecycleScope.launch {
+        refreshJob?.cancel()
+        refreshJob = lifecycleScope.launch {
             apps = repository.loadApps()
         }
     }

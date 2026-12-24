@@ -1,6 +1,7 @@
 package com.cutbypham.gon.data
 
 import android.app.ActivityOptions
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -11,12 +12,15 @@ import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
+@Immutable
 data class AppEntry(
     val packageName: String,
     val activityName: String,
@@ -27,6 +31,7 @@ data class AppEntry(
     val userHandle: UserHandle,
 )
 
+@Immutable
 data class ShortcutItem(
     val info: ShortcutInfo,
     val label: String,
@@ -37,7 +42,18 @@ class AppRepository(
     private val context: Context,
     private val prefs: LauncherPreferences,
 ) {
-    private val iconCache = mutableMapOf<String, ImageBitmap>()
+    private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
+
+    private fun cacheKey(pkg: String, user: UserHandle): String = "${user.hashCode()}:$pkg"
+
+    fun evictIcon(packageName: String?, user: UserHandle?) {
+        if (packageName == null) return
+        if (user != null) {
+            iconCache.remove(cacheKey(packageName, user))
+        } else {
+            iconCache.keys.removeIf { it.endsWith(":$packageName") }
+        }
+    }
 
     suspend fun loadApps(): List<AppEntry> = withContext(Dispatchers.IO) {
         val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
@@ -54,9 +70,10 @@ class AppRepository(
             for (info in activities) {
                 val pkg = info.componentName.packageName
                 if (pkg == selfPackage) continue
-                if (!seen.add(pkg)) continue
+                val key = cacheKey(pkg, profile)
+                if (!seen.add(key)) continue
 
-                val icon = iconCache.getOrPut(pkg) {
+                val icon = iconCache.getOrPut(key) {
                     info.getBadgedIcon(0)
                         .toBitmap(width = 128, height = 128, config = Bitmap.Config.ARGB_8888)
                         .asImageBitmap()
@@ -76,6 +93,9 @@ class AppRepository(
             }
         }
 
+        // Prune uninstalled apps from the icon cache.
+        iconCache.keys.retainAll(seen)
+
         // Descending order: index 0 is #1 most-used (placed in bottom-right thumb arc)
         result.sortedWith(
             compareByDescending<AppEntry> { it.launchCount }
@@ -85,25 +105,21 @@ class AppRepository(
 
     fun launch(entry: AppEntry): Boolean {
         return try {
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(entry.packageName)
-            if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                val opts = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
-                context.startActivity(launchIntent, opts)
-                prefs.incrementLaunchCount(entry.packageName)
-                true
-            } else {
-                false
-            }
+            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            val component = ComponentName(entry.packageName, entry.activityName)
+            val opts = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
+            launcherApps.startMainActivity(component, entry.userHandle, null, opts)
+            prefs.incrementLaunchCount(entry.packageName)
+            true
         } catch (_: Exception) {
             false
         }
     }
 
-    fun getShortcuts(entry: AppEntry): List<ShortcutItem> {
-        return try {
+    suspend fun getShortcuts(entry: AppEntry): List<ShortcutItem> = withContext(Dispatchers.IO) {
+        try {
             val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
-            if (!launcherApps.hasShortcutHostPermission()) return emptyList()
+            if (!launcherApps.hasShortcutHostPermission()) return@withContext emptyList()
 
             val query = LauncherApps.ShortcutQuery().apply {
                 setQueryFlags(

@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
@@ -52,6 +53,7 @@ fun AppMenuSheet(
     onUninstall: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val dismissThresholdPx = with(LocalDensity.current) { 36.dp.toPx() }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -66,7 +68,7 @@ fun AppMenuSheet(
                     },
                     onVerticalDrag = { _, dragAmount ->
                         dragSum += dragAmount
-                        if (!dismissed && dragSum > 70f) {
+                        if (!dismissed && dragSum > dismissThresholdPx) {
                             dismissed = true
                             onDismiss()
                         }

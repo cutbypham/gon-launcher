@@ -25,11 +25,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,7 +72,7 @@ fun GonHomeScreen(
     onCheckUpdate: () -> Unit,
     onOpenUpdate: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit,
-    onLoadShortcuts: (AppEntry) -> List<ShortcutItem>,
+    onLoadShortcuts: suspend (AppEntry) -> List<ShortcutItem>,
     onLaunchShortcut: (ShortcutInfo, AppEntry) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
@@ -86,11 +90,24 @@ fun GonHomeScreen(
 
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val swipeThresholdPx = with(LocalDensity.current) { 42.dp.toPx() }
+
+    // Back button closes open overlay first (3-button nav polish)
+    BackHandler(enabled = showSheet || menuApp != null) {
+        menuApp = null
+        showSheet = false
+    }
+
+    // Load shortcuts asynchronously off the main thread so AppMenuSheet opens in 0 ms
+    LaunchedEffect(menuApp) {
+        val current = menuApp
+        menuShortcuts = if (current != null) onLoadShortcuts(current) else emptyList()
+    }
 
     fun handleOpenMenu(app: AppEntry) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         lastHidden = null
-        menuShortcuts = onLoadShortcuts(app)
+        menuShortcuts = emptyList()
         menuApp = app
     }
 
@@ -119,13 +136,13 @@ fun GonHomeScreen(
                         if (!triggered) {
                             when {
                                 // Swipe UP -> open Settings / Hidden Apps immediately (no animation)
-                                dragSum < -90f -> {
+                                dragSum < -swipeThresholdPx -> {
                                     triggered = true
                                     lastHidden = null
                                     showSheet = true
                                 }
                                 // Swipe DOWN -> expand Android notification shade
-                                dragSum > 90f -> {
+                                dragSum > swipeThresholdPx -> {
                                     triggered = true
                                     expandNotificationShade(context)
                                 }
@@ -314,6 +331,7 @@ private fun SingleScreenAppGrid(
     val labelReserve = if (style == AppStyle.GRID) 16.dp else 0.dp
     val iconSize = min(cellWidth * 0.78f, (cellHeight - labelReserve).coerceAtLeast(24.dp))
         .coerceIn(26.dp, 56.dp)
+    val iconShape = remember(iconSize) { RoundedCornerShape(iconSize * 0.28f) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -332,15 +350,18 @@ private fun SingleScreenAppGrid(
                                 .height(cellHeight)
                         )
                     } else {
-                        AppCell(
-                            app = app,
-                            style = style,
-                            cellHeight = cellHeight,
-                            iconSize = iconSize,
-                            onClick = { onLaunch(app) },
-                            onLongClick = { onHide(app) },
-                            modifier = Modifier.weight(1f),
-                        )
+                        key("${app.userHandle.hashCode()}:${app.packageName}") {
+                            AppCell(
+                                app = app,
+                                style = style,
+                                cellHeight = cellHeight,
+                                iconSize = iconSize,
+                                iconShape = iconShape,
+                                onClick = { onLaunch(app) },
+                                onLongClick = { onHide(app) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -355,6 +376,7 @@ private fun AppCell(
     style: AppStyle,
     cellHeight: Dp,
     iconSize: Dp,
+    iconShape: RoundedCornerShape,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -406,13 +428,13 @@ private fun AppCell(
                         contentDescription = app.label,
                         modifier = Modifier
                             .size(iconSize)
-                            .clip(RoundedCornerShape(iconSize * 0.28f))
+                            .clip(iconShape)
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(iconSize)
-                            .clip(RoundedCornerShape(iconSize * 0.28f))
+                            .clip(iconShape)
                             .background(SurfaceElevated),
                         contentAlignment = Alignment.Center
                     ) {
