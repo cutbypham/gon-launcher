@@ -1,4 +1,4 @@
-# Gon: Minimalist Launcher
+# <img src="docs/icon.svg" width="32" align="center" alt="Gon icon" /> Gon: Minimalist Launcher
 
 A clean, fast, distraction-free Android home screen launcher built with **Kotlin** and **Jetpack Compose**.
 

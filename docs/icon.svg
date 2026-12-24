@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <rect width="108" height="108" rx="24" fill="#000000"/>
+  <!-- Row 1 -->
+  <rect x="30" y="30" width="14" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.20"/>
+  <rect x="47" y="30" width="14" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.30"/>
+  <rect x="64" y="30" width="14" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+  <!-- Row 2 -->
+  <rect x="30" y="47" width="14" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.30"/>
+  <rect x="47" y="47" width="14" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.53"/>
+  <rect x="64" y="47" width="14" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.80"/>
+  <!-- Row 3 (bottom-right thumb zone) -->
+  <rect x="30" y="64" width="14" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+  <rect x="47" y="64" width="14" height="14" rx="4" fill="#FFFFFF" fill-opacity="0.80"/>
+  <rect x="63" y="63" width="16" height="16" rx="4.5" fill="#FFFFFF"/>
+</svg>
