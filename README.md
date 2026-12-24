@@ -5,9 +5,10 @@ A clean, fast, distraction-free Android home screen launcher built with **Kotlin
 > *Gọn* (Vietnamese) — neat, tidy, clutter-free.
 
 <p align="center">
-  <img src="docs/screenshot.jpg" width="240" alt="Gon: Minimalist Launcher home screen" />
-  <img src="docs/screenshot-2.jpg" width="240" alt="Gon: Long-press quick actions menu" />
-  <img src="docs/screenshot-3.jpg" width="240" alt="Gon: Settings & Hidden Apps" />
+  <img src="docs/screenshot.jpg" width="180" alt="Gon: Minimalist Launcher home screen" />
+  <img src="docs/screenshot-2.jpg" width="180" alt="Gon: Long-press quick actions menu" />
+  <img src="docs/screenshot-3.jpg" width="180" alt="Gon: Settings & Hidden Apps" />
+  <img src="docs/screenshot-4.jpg" width="180" alt="Gon: Swipe Left & Right custom shortcuts" />
 </p>
 
 ## Features (v1)
@@ -15,6 +16,7 @@ A clean, fast, distraction-free Android home screen launcher built with **Kotlin
 - **Pure `#000000` OLED black** background
 - **One single screen** — all unhidden apps auto-scaled to fit, zero left/right swiping
 - **Zero clutter** — no widgets, clock, date, or calendar
+- **Swipe Left / Right shortcuts** — assign any app or quick action to swipe left/right
 - **Ergonomic bottom-right sorting** — most-opened apps automatically gravitate to the bottom-right thumb zone (tracked locally, no `UsageStats` permission needed)
 - **Hide apps** — long-press any app to hide it (with Undo snackbar), restore anytime from the subtle bottom-left button
 - **3 display styles** — *Icons + Labels*, *Icons Only*, or *Text List*
