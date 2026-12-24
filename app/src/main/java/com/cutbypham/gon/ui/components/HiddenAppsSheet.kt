@@ -58,6 +58,23 @@ fun HiddenAppsSheet(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0x99000000))
+            .pointerInput(Unit) {
+                var dragSum = 0f
+                var dismissed = false
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        dragSum = 0f
+                        dismissed = false
+                    },
+                    onVerticalDrag = { _, dragAmount ->
+                        dragSum += dragAmount
+                        if (!dismissed && dragSum > 70f) {
+                            dismissed = true
+                            onDismiss()
+                        }
+                    }
+                )
+            }
             .clickable(
                 indication = null,
                 interactionSource = noRipple,
@@ -70,23 +87,6 @@ fun HiddenAppsSheet(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(SurfaceElevated)
-                .pointerInput(Unit) {
-                    var dragSum = 0f
-                    var dismissed = false
-                    detectVerticalDragGestures(
-                        onDragStart = {
-                            dragSum = 0f
-                            dismissed = false
-                        },
-                        onVerticalDrag = { _, dragAmount ->
-                            dragSum += dragAmount
-                            if (!dismissed && dragSum > 70f) {
-                                dismissed = true
-                                onDismiss()
-                            }
-                        }
-                    )
-                }
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
