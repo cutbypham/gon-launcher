@@ -2,6 +2,7 @@ package com.cutbypham.gon
 
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -66,6 +67,14 @@ class MainActivity : ComponentActivity() {
             user: UserHandle?,
             replacing: Boolean
         ) = refreshApps()
+
+        override fun onShortcutsChanged(
+            packageName: String,
+            shortcuts: MutableList<ShortcutInfo>,
+            user: UserHandle
+        ) {
+            repository.evictShortcuts(packageName, user)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -204,8 +213,8 @@ class MainActivity : ComponentActivity() {
         refreshJob = lifecycleScope.launch {
             val loaded = repository.loadApps()
             apps = loaded
-            // Warm shortcut cache in background (most-used apps first) so long-press opens instantly.
-            repository.preloadShortcuts(loaded)
+            val priority = setOfNotNull(swipeLeft?.packageName, swipeRight?.packageName)
+            repository.preloadShortcuts(loaded, priority)
         }
     }
 }

@@ -121,15 +121,29 @@ class AppRepository(
         }
     }
 
+    fun evictShortcuts(packageName: String?, user: UserHandle?) {
+        if (packageName == null) return
+        if (user != null) {
+            shortcutCache.remove(cacheKey(packageName, user))
+        } else {
+            shortcutCache.keys.removeIf { it.endsWith(":$packageName") }
+        }
+    }
+
     fun getCachedShortcuts(entry: AppEntry): List<ShortcutItem>? =
         shortcutCache[cacheKey(entry.packageName, entry.userHandle)]
 
-    suspend fun preloadShortcuts(entries: List<AppEntry>) = withContext(Dispatchers.IO) {
+    suspend fun preloadShortcuts(
+        entries: List<AppEntry>,
+        priorityPackages: Set<String> = emptySet(),
+    ) = withContext(Dispatchers.IO) {
         val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
         if (!launcherApps.hasShortcutHostPermission()) return@withContext
-        // Entries are already sorted most-used first, so thumb-zone apps warm up first.
-        for (entry in entries) {
-            if (entry.isHidden) continue
+        // Warm top 20 most-used visible apps + any active swipe-shortcut targets (even if hidden).
+        val targets = (entries.filter { !it.isHidden }.take(20) +
+            entries.filter { it.packageName in priorityPackages })
+            .distinctBy { cacheKey(it.packageName, it.userHandle) }
+        for (entry in targets) {
             val key = cacheKey(entry.packageName, entry.userHandle)
             if (!shortcutCache.containsKey(key)) {
                 shortcutCache[key] = fetchShortcutsInternal(launcherApps, entry)
@@ -205,6 +219,14 @@ class AppRepository(
                 ?.firstOrNull { it.info.id == action.shortcutId }
             if (cached != null) {
                 return launchShortcut(cached.info, entry.packageName)
+            }
+            // Fallback if cold-started before preload finished
+            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            val fresh = fetchShortcutsInternal(launcherApps, entry)
+                .also { shortcutCache[cacheKey(entry.packageName, entry.userHandle)] = it }
+                .firstOrNull { it.info.id == action.shortcutId }
+            if (fresh != null) {
+                return launchShortcut(fresh.info, entry.packageName)
             }
         }
         return launch(entry)

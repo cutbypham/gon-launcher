@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
@@ -140,22 +141,27 @@ fun GonHomeScreen(
         onHide(app)
     }
 
+    val currentSwipeLeft by rememberUpdatedState(swipeLeft)
+    val currentSwipeRight by rememberUpdatedState(swipeRight)
+    val overlayOpen by rememberUpdatedState(showSheet || menuApp != null)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(OledBlack)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .pointerInput(swipeLeft, swipeRight) {
+            .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    if (overlayOpen) return@awaitEachGesture
                     var dragX = 0f
                     var dragY = 0f
                     var triggered = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed || change.isConsumed) break
+                        if (!change.pressed || change.isConsumed || overlayOpen) break
                         val delta = change.positionChange()
                         dragX += delta.x
                         dragY += delta.y
@@ -176,7 +182,7 @@ fun GonHomeScreen(
                             } else if (absX > swipeThresholdPx && absX > absY) {
                                 triggered = true
                                 change.consume()
-                                val action = if (dragX < 0f) swipeLeft else swipeRight
+                                val action = if (dragX < 0f) currentSwipeLeft else currentSwipeRight
                                 if (action != null) {
                                     lastHidden = null
                                     onSwipeAction(action)
@@ -368,7 +374,7 @@ private fun SingleScreenAppGrid(
 
     val cellWidth = (maxWidth - colGap * (columns - 1)) / columns
     val cellHeight = ((maxHeight - rowGap * (rowsCount - 1)) / rowsCount)
-        .coerceIn(28.dp, if (style == AppStyle.TEXT) 48.dp else 88.dp)
+        .coerceIn(18.dp, if (style == AppStyle.TEXT) 48.dp else 88.dp)
 
     val labelReserve = if (style == AppStyle.GRID) 16.dp else 0.dp
     val iconSize = min(cellWidth * 0.78f, (cellHeight - labelReserve).coerceAtLeast(24.dp))
@@ -425,6 +431,8 @@ private fun AppCell(
 ) {
     // Explicit 160ms hold timer + frame-0 press scale; consume `down` so root combinedClickable never fires.
     var pressed by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
     val touchModifier = modifier
         .graphicsLayer {
             val s = if (pressed) 0.92f else 1f
@@ -462,10 +470,10 @@ private fun AppCell(
 
                 if (released) {
                     // Released before 160ms -> instant tap launch
-                    onClick()
+                    currentOnClick()
                 } else {
                     // Held for 160ms -> open menu immediately and consume release
-                    onLongClick()
+                    currentOnLongClick()
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break

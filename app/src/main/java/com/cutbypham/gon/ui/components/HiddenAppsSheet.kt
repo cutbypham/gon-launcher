@@ -504,7 +504,7 @@ fun HiddenAppsSheet(
                                 .heightIn(max = 280.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            items(hiddenApps, key = { it.packageName }) { app ->
+                            items(hiddenApps, key = { "${it.userHandle.hashCode()}:${it.packageName}" }) { app ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
