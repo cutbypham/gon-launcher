@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -387,49 +388,58 @@ private fun AppCell(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Explicit 250ms hold timer; consume `down` so root combinedClickable never fires.
-    val touchModifier = modifier.pointerInput(app.packageName, app.userHandle) {
-        val touchSlop = 16.dp.toPx()
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            down.consume()
-            val startPos = down.position
+    // Explicit 160ms hold timer + frame-0 press scale; consume `down` so root combinedClickable never fires.
+    var pressed by remember { mutableStateOf(false) }
+    val touchModifier = modifier
+        .graphicsLayer {
+            val s = if (pressed) 0.92f else 1f
+            scaleX = s
+            scaleY = s
+        }
+        .pointerInput(app.packageName, app.userHandle) {
+            val touchSlop = 16.dp.toPx()
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                down.consume()
+                pressed = true
+                val startPos = down.position
 
-            var movedTooFar = false
-            var released = false
-            withTimeoutOrNull(250L) {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) {
-                        change.consume()
-                        released = true
-                        break
-                    }
-                    if ((change.position - startPos).getDistance() > touchSlop) {
-                        movedTooFar = true
-                        break
+                var movedTooFar = false
+                var released = false
+                withTimeoutOrNull(160L) {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            change.consume()
+                            released = true
+                            break
+                        }
+                        if ((change.position - startPos).getDistance() > touchSlop) {
+                            movedTooFar = true
+                            break
+                        }
                     }
                 }
-            }
 
-            if (movedTooFar) return@awaitEachGesture
+                pressed = false
+                if (movedTooFar) return@awaitEachGesture
 
-            if (released) {
-                // Released before 300ms -> instant tap launch
-                onClick()
-            } else {
-                // Held for 300ms -> open menu immediately and consume release
-                onLongClick()
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    change.consume()
-                    if (!change.pressed) break
+                if (released) {
+                    // Released before 160ms -> instant tap launch
+                    onClick()
+                } else {
+                    // Held for 160ms -> open menu immediately and consume release
+                    onLongClick()
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        change.consume()
+                        if (!change.pressed) break
+                    }
                 }
             }
         }
-    }
 
     when (style) {
         AppStyle.TEXT -> {
