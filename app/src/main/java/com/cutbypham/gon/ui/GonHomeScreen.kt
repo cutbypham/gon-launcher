@@ -10,8 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.positionChange
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,40 +128,39 @@ fun GonHomeScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .pointerInput(Unit) {
-                var dragSum = 0f
-                var triggered = false
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        dragSum = 0f
-                        triggered = false
-                    },
-                    onVerticalDrag = { _, dragAmount ->
-                        dragSum += dragAmount
-                        if (!triggered) {
-                            when {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var dragSum = 0f
+                    var triggered = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed || change.isConsumed) break
+                        dragSum += change.positionChange().y
+                        if (!triggered && abs(dragSum) > swipeThresholdPx) {
+                            triggered = true
+                            change.consume()
+                            if (dragSum < -swipeThresholdPx) {
                                 // Swipe UP -> open Settings / Hidden Apps immediately (no animation)
-                                dragSum < -swipeThresholdPx -> {
-                                    triggered = true
-                                    lastHidden = null
-                                    showSheet = true
-                                }
+                                lastHidden = null
+                                showSheet = true
+                            } else {
                                 // Swipe DOWN -> expand Android notification shade
-                                dragSum > swipeThresholdPx -> {
-                                    triggered = true
-                                    expandNotificationShade(context)
-                                }
+                                expandNotificationShade(context)
                             }
                         }
                     }
-                )
+                }
             }
             .combinedClickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = { lastHidden = null },
                 onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    showSheet = true
+                    if (menuApp == null) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showSheet = true
+                    }
                 }
             )
     ) {
@@ -384,16 +384,17 @@ private fun AppCell(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Explicit 300ms hold timer so long-press always feels crisp and never lags.
+    // Explicit 250ms hold timer; consume `down` so root combinedClickable never fires.
     val touchModifier = modifier.pointerInput(app.packageName, app.userHandle) {
         val touchSlop = 16.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
             val startPos = down.position
 
             var movedTooFar = false
             var released = false
-            withTimeoutOrNull(300L) {
+            withTimeoutOrNull(250L) {
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
