@@ -1,0 +1,104 @@
+package com.cutbypham.gon.data
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.os.Process
+import android.os.UserManager
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+data class AppEntry(
+    val packageName: String,
+    val activityName: String,
+    val label: String,
+    val icon: ImageBitmap?,
+    val launchCount: Int,
+    val isHidden: Boolean,
+)
+
+class AppRepository(
+    private val context: Context,
+    private val prefs: LauncherPreferences,
+) {
+    private val iconCache = mutableMapOf<String, ImageBitmap>()
+
+    suspend fun loadApps(): List<AppEntry> = withContext(Dispatchers.IO) {
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+        val userManager = context.getSystemService(Context.USER_SERVICE) as UserManager
+        val selfPackage = context.packageName
+        val hidden = prefs.getHiddenPackages()
+        val counts = prefs.getLaunchCounts()
+
+        val result = mutableListOf<AppEntry>()
+        val seen = mutableSetOf<String>()
+
+        for (profile in userManager.userProfiles) {
+            val activities = launcherApps.getActivityList(null, profile)
+            for (info in activities) {
+                val pkg = info.componentName.packageName
+                if (pkg == selfPackage) continue
+                if (!seen.add(pkg)) continue
+
+                val icon = iconCache.getOrPut(pkg) {
+                    info.getBadgedIcon(0)
+                        .toBitmap(width = 128, height = 128, config = Bitmap.Config.ARGB_8888)
+                        .asImageBitmap()
+                }
+
+                result.add(
+                    AppEntry(
+                        packageName = pkg,
+                        activityName = info.componentName.className,
+                        label = info.label?.toString() ?: pkg,
+                        icon = icon,
+                        launchCount = counts[pkg] ?: 0,
+                        isHidden = pkg in hidden,
+                    )
+                )
+            }
+        }
+
+        // Ascending order: least-used at top-left, most-used at bottom-right (thumb zone)
+        result.sortedWith(
+            compareBy<AppEntry> { it.launchCount }
+                .thenBy { it.label.lowercase() }
+        )
+    }
+
+    fun launch(entry: AppEntry): Boolean {
+        return try {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(entry.packageName)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(launchIntent)
+                prefs.incrementLaunchCount(entry.packageName)
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun hide(packageName: String) {
+        prefs.setHidden(packageName, true)
+    }
+
+    fun unhide(packageName: String) {
+        prefs.setHidden(packageName, false)
+    }
+
+    fun registerPackageCallback(callback: LauncherApps.Callback): LauncherApps {
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+        launcherApps.registerCallback(callback)
+        return launcherApps
+    }
+
+    fun currentUserHandle() = Process.myUserHandle()
+}

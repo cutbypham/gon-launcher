@@ -5,12 +5,19 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+val OledBlack = Color(0xFF000000)
+val SurfaceElevated = Color(0xFF111113)
+val SubtleWhite = Color(0x66FFFFFF)
+val DimWhite = Color(0x99FFFFFF)
+val FullWhite = Color(0xFFFFFFFF)
+
 private val GonDarkColors = darkColorScheme(
-    primary = Color(0xFFFFFFFF),
-    background = Color(0xFF0A0A0A),
-    surface = Color(0xFF121212),
-    onBackground = Color(0xFFF5F5F5),
-    onSurface = Color(0xFFF5F5F5),
+    primary = FullWhite,
+    onPrimary = OledBlack,
+    background = OledBlack,
+    surface = SurfaceElevated,
+    onBackground = FullWhite,
+    onSurface = FullWhite,
 )
 
 @Composable
