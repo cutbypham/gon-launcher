@@ -10,7 +10,7 @@ enum class AppStyle(val label: String) {
 
     companion object {
         fun fromName(name: String?): AppStyle =
-            entries.firstOrNull { it.name == name } ?: GRID
+            entries.firstOrNull { it.name == name } ?: ICONS
     }
 }
 
@@ -49,7 +49,7 @@ class LauncherPreferences(context: Context) {
     }
 
     fun getAppStyle(): AppStyle =
-        AppStyle.fromName(prefs.getString(KEY_STYLE, AppStyle.GRID.name))
+        AppStyle.fromName(prefs.getString(KEY_STYLE, AppStyle.ICONS.name))
 
     fun setAppStyle(style: AppStyle) {
         prefs.edit().putString(KEY_STYLE, style.name).apply()

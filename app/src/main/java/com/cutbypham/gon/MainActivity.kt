@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     private var launcherAppsService: LauncherApps? = null
 
     private var apps by mutableStateOf<List<AppEntry>>(emptyList())
-    private var appStyle by mutableStateOf(AppStyle.GRID)
+    private var appStyle by mutableStateOf(AppStyle.ICONS)
 
     private val packageCallback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String?, user: UserHandle?) = refreshApps()

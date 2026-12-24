@@ -1,5 +1,7 @@
 package com.cutbypham.gon.ui
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,11 +52,11 @@ import com.cutbypham.gon.ui.components.HiddenAppsSheet
 import com.cutbypham.gon.ui.theme.DimWhite
 import com.cutbypham.gon.ui.theme.FullWhite
 import com.cutbypham.gon.ui.theme.OledBlack
-import com.cutbypham.gon.ui.theme.SubtleWhite
 import com.cutbypham.gon.ui.theme.SurfaceElevated
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GonHomeScreen(
     apps: List<AppEntry>,
@@ -94,55 +96,45 @@ fun GonHomeScreen(
             .background(OledBlack)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .pointerInput(Unit) {
+                var dragSum = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragSum = 0f },
+                    onVerticalDrag = { _, dragAmount -> dragSum += dragAmount },
+                    onDragEnd = {
+                        // Swipe up anywhere to open Options / Hidden Apps (clean for 3-button nav)
+                        if (dragSum < -120f) {
+                            showSheet = true
+                        }
+                    }
+                )
+            }
+            .combinedClickable(
+                indication = null,
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                onClick = {},
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showSheet = true
+                }
+            )
     ) {
-        Column(
+        // 100% pure app canvas — no clock, no widgets, no bottom bar competing with 3-button nav.
+        // Apps flow bottom-right so most-used sit under the right thumb.
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            // Single-screen app canvas — no clock, no widgets, no horizontal swipe.
-            // Apps flow bottom-right so most-used sit under the right thumb.
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                if (visibleApps.isNotEmpty()) {
-                    SingleScreenAppGrid(
-                        apps = visibleApps,
-                        style = appStyle,
-                        maxWidth = maxWidth,
-                        maxHeight = maxHeight,
-                        onLaunch = onLaunch,
-                        onHide = ::handleHide,
-                    )
-                }
-            }
-
-            // Ultra-minimal bottom control line
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (hiddenApps.isEmpty()) "options" else "${hiddenApps.size} hidden",
-                    fontSize = 11.sp,
-                    color = SubtleWhite,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { showSheet = true }
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                )
-
-                Text(
-                    text = "${visibleApps.size}",
-                    fontSize = 11.sp,
-                    color = SubtleWhite.copy(alpha = 0.3f),
-                    modifier = Modifier.padding(end = 6.dp)
+            if (visibleApps.isNotEmpty()) {
+                SingleScreenAppGrid(
+                    apps = visibleApps,
+                    style = appStyle,
+                    maxWidth = maxWidth,
+                    maxHeight = maxHeight,
+                    onLaunch = onLaunch,
+                    onHide = ::handleHide,
                 )
             }
         }
@@ -151,7 +143,7 @@ fun GonHomeScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 36.dp, start = 16.dp, end = 16.dp)
+                .padding(bottom = 16.dp, start = 16.dp, end = 16.dp)
         ) { data ->
             Snackbar(
                 snackbarData = data,
