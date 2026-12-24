@@ -4,9 +4,13 @@ import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Process
+import android.os.UserHandle
 import android.os.UserManager
+import android.provider.Settings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -20,6 +24,7 @@ data class AppEntry(
     val icon: ImageBitmap?,
     val launchCount: Int,
     val isHidden: Boolean,
+    val userHandle: UserHandle,
 )
 
 class AppRepository(
@@ -59,6 +64,7 @@ class AppRepository(
                         icon = icon,
                         launchCount = counts[pkg] ?: 0,
                         isHidden = pkg in hidden,
+                        userHandle = profile,
                     )
                 )
             }
@@ -85,6 +91,61 @@ class AppRepository(
             }
         } catch (_: Exception) {
             false
+        }
+    }
+
+    fun getShortcuts(entry: AppEntry): List<ShortcutInfo> {
+        return try {
+            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            if (!launcherApps.hasShortcutHostPermission()) return emptyList()
+
+            val query = LauncherApps.ShortcutQuery().apply {
+                setQueryFlags(
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
+                )
+                setPackage(entry.packageName)
+            }
+            launcherApps.getShortcuts(query, entry.userHandle)
+                ?.take(5)
+                ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun launchShortcut(shortcut: ShortcutInfo, parentPackage: String): Boolean {
+        return try {
+            val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            val opts = ActivityOptions.makeCustomAnimation(context, 0, 0).toBundle()
+            launcherApps.startShortcut(shortcut, null, opts)
+            prefs.incrementLaunchCount(parentPackage)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun openAppInfo(entry: AppEntry) {
+        try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${entry.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun uninstall(entry: AppEntry) {
+        try {
+            val intent = Intent(
+                Intent.ACTION_DELETE,
+                Uri.parse("package:${entry.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        } catch (_: Exception) {
         }
     }
 

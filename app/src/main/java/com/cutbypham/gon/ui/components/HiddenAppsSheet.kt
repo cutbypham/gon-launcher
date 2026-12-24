@@ -4,7 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +70,23 @@ fun HiddenAppsSheet(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(SurfaceElevated)
+                .pointerInput(Unit) {
+                    var dragSum = 0f
+                    var dismissed = false
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            dragSum = 0f
+                            dismissed = false
+                        },
+                        onVerticalDrag = { _, dragAmount ->
+                            dragSum += dragAmount
+                            if (!dismissed && dragSum > 70f) {
+                                dismissed = true
+                                onDismiss()
+                            }
+                        }
+                    )
+                }
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },

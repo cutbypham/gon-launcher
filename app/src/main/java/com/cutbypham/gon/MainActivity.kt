@@ -73,6 +73,14 @@ class MainActivity : ComponentActivity() {
                             refreshApps()
                         }
                     },
+                    onLoadShortcuts = { app -> repository.getShortcuts(app) },
+                    onLaunchShortcut = { shortcut, app ->
+                        if (repository.launchShortcut(shortcut, app.packageName)) {
+                            refreshApps()
+                        }
+                    },
+                    onAppInfo = { app -> repository.openAppInfo(app) },
+                    onUninstall = { app -> repository.uninstall(app) },
                     onHide = { app ->
                         repository.hide(app.packageName)
                         refreshApps()

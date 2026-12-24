@@ -2,6 +2,7 @@ package com.cutbypham.gon.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ShortcutInfo
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
 import com.cutbypham.gon.data.AppStyle
+import com.cutbypham.gon.ui.components.AppMenuSheet
 import com.cutbypham.gon.ui.components.HiddenAppsSheet
 import com.cutbypham.gon.ui.theme.DimWhite
 import com.cutbypham.gon.ui.theme.FullWhite
@@ -60,6 +62,10 @@ fun GonHomeScreen(
     apps: List<AppEntry>,
     appStyle: AppStyle,
     onLaunch: (AppEntry) -> Unit,
+    onLoadShortcuts: (AppEntry) -> List<ShortcutInfo>,
+    onLaunchShortcut: (ShortcutInfo, AppEntry) -> Unit,
+    onAppInfo: (AppEntry) -> Unit,
+    onUninstall: (AppEntry) -> Unit,
     onHide: (AppEntry) -> Unit,
     onUnhide: (AppEntry) -> Unit,
     onChangeStyle: (AppStyle) -> Unit,
@@ -68,13 +74,22 @@ fun GonHomeScreen(
     val hiddenApps = remember(apps) { apps.filter { it.isHidden } }
 
     var showSheet by remember { mutableStateOf(false) }
+    var menuApp by remember { mutableStateOf<AppEntry?>(null) }
+    var menuShortcuts by remember { mutableStateOf<List<ShortcutInfo>>(emptyList()) }
     var lastHidden by remember { mutableStateOf<AppEntry?>(null) }
 
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
 
-    fun handleHide(app: AppEntry) {
+    fun handleOpenMenu(app: AppEntry) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        lastHidden = null
+        menuShortcuts = onLoadShortcuts(app)
+        menuApp = app
+    }
+
+    fun handleHide(app: AppEntry) {
+        menuApp = null
         lastHidden = app
         onHide(app)
     }
@@ -140,7 +155,7 @@ fun GonHomeScreen(
                         lastHidden = null
                         onLaunch(it)
                     },
-                    onHide = ::handleHide,
+                    onHide = ::handleOpenMenu,
                 )
             }
         }
@@ -189,6 +204,27 @@ fun GonHomeScreen(
                 onSelectStyle = onChangeStyle,
                 onRestore = onUnhide,
                 onDismiss = { showSheet = false },
+            )
+        }
+
+        menuApp?.let { app ->
+            AppMenuSheet(
+                app = app,
+                shortcuts = menuShortcuts,
+                onLaunchShortcut = { shortcut ->
+                    menuApp = null
+                    onLaunchShortcut(shortcut, app)
+                },
+                onAppInfo = {
+                    menuApp = null
+                    onAppInfo(app)
+                },
+                onHide = { handleHide(app) },
+                onUninstall = {
+                    menuApp = null
+                    onUninstall(app)
+                },
+                onDismiss = { menuApp = null },
             )
         }
     }
