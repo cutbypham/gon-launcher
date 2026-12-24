@@ -10,32 +10,31 @@ A clean, fast, distraction-free Android home screen launcher built with **Kotlin
   <img src="docs/screenshot-4.jpg" width="240" alt="Gon: Swipe Left & Right custom shortcuts" />
 </p>
 
-## Features (v1)
+## Features
 
 - **Pure `#000000` OLED black** background
-- **One single screen** — all unhidden apps auto-scaled to fit, zero left/right swiping
+- **One single screen** — all unhidden apps auto-scaled to fit, zero left/right page swiping
 - **Zero clutter** — no widgets, clock, date, or calendar
-- **Swipe Left / Right shortcuts** — assign any app or quick action to swipe left/right
-- **Ergonomic bottom-right sorting** — most-opened apps automatically gravitate to the bottom-right thumb zone (tracked locally, no `UsageStats` permission needed)
-- **Hide apps** — long-press any app to hide it (with Undo snackbar), restore anytime from the subtle bottom-left button
-- **3 display styles** — *Icons + Labels*, *Icons Only*, or *Text List*
+- **Zero animations** — instant app launches, instant menus, and frame-0 touch feedback
+- **Radial thumb-zone ranking** — most-used apps automatically form a bottom-right ergonomic arc (stored locally, no `UsageStats` permission needed)
+- **Swipe Left / Right shortcuts** — assign any app or quick action to swipe left or right
+- **Swipe up** — open Settings & Hidden Apps (swipe down anywhere, press Back `◀`, or press Home `●` to close)
+- **Swipe down** — pull down the Android notification shade
+- **Fast long-press menu (`160 ms`)** — preloaded quick actions (with icons), App info, Hide app (with Undo), and Uninstall
+- **3 display styles** — *Icons Only* (default), *Icons + Text*, or *Text List*
+- **Manual update checker** — check GitHub Releases directly from Settings
 - **Play Store friendly** — uses `<queries>` instead of `QUERY_ALL_PACKAGES`
 
-## Build & Install
+## Download & Install
 
-### Option 1: GitHub Actions (zero local install)
-Every push to `main` builds `app-debug.apk` in the **Actions** tab. Download the artifact and install via USB:
+Download the latest signed APK from [**GitHub Releases**](https://github.com/cutbypham/gon-launcher/releases/latest) (~**0.83 MB**) and open it on your Android 8.0+ device.
 
-```bash
-adb install app-debug.apk
-```
-
-### Option 2: Local CLI
+### Build from source (Local CLI)
 Requires JDK 17 + Android SDK (`platforms;android-35`, `build-tools;35.0.0`):
 
 ```bash
 gradle assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ## Tech Stack
