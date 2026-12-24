@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
 import com.cutbypham.gon.data.AppStyle
+import com.cutbypham.gon.data.ShortcutItem
 import com.cutbypham.gon.data.SwipeAction
 import com.cutbypham.gon.data.SwipeDirection
 import com.cutbypham.gon.data.UpdateState
@@ -63,6 +64,7 @@ fun HiddenAppsSheet(
     onCheckUpdate: () -> Unit,
     onOpenUpdate: (String) -> Unit,
     onSelectStyle: (AppStyle) -> Unit,
+    onGetCachedShortcuts: (AppEntry) -> List<ShortcutItem>?,
     onSetSwipeAction: (SwipeDirection, SwipeAction?) -> Unit,
     onRestore: (AppEntry) -> Unit,
     onDismiss: () -> Unit,
@@ -71,6 +73,7 @@ fun HiddenAppsSheet(
     val dismissThresholdPx = with(LocalDensity.current) { 36.dp.toPx() }
     var showHiddenList by remember { mutableStateOf(false) }
     var pickingDirection by remember { mutableStateOf<SwipeDirection?>(null) }
+    var pickingAppForShortcuts by remember { mutableStateOf<AppEntry?>(null) }
 
     Box(
         modifier = Modifier
@@ -220,6 +223,7 @@ fun HiddenAppsSheet(
                                     indication = null,
                                     interactionSource = remember { MutableInteractionSource() },
                                     onClick = {
+                                        pickingAppForShortcuts = null
                                         pickingDirection = if (active) null else dir
                                     }
                                 )
@@ -243,76 +247,207 @@ fun HiddenAppsSheet(
                 }
 
                 pickingDirection?.let { dir ->
+                    val selectedApp = pickingAppForShortcuts
+                    val appShortcuts = if (selectedApp != null) {
+                        onGetCachedShortcuts(selectedApp).orEmpty()
+                    } else {
+                        emptyList()
+                    }
+
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 200.dp)
+                            .heightIn(max = 220.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color(0x0AFFFFFF))
                             .padding(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        item(key = "none") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable(
-                                        indication = null,
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        onClick = {
-                                            onSetSwipeAction(dir, null)
-                                            pickingDirection = null
-                                        }
+                        if (selectedApp != null && appShortcuts.isNotEmpty()) {
+                            item(key = "back") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            onClick = { pickingAppForShortcuts = null }
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                                ) {
+                                    Text(
+                                        text = "← Back to apps",
+                                        fontSize = 12.sp,
+                                        color = SubtleWhite,
                                     )
-                                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                            ) {
-                                Text(
-                                    text = "None (disabled)",
-                                    fontSize = 12.sp,
-                                    color = DimWhite,
-                                )
-                            }
-                        }
-                        items(allApps, key = { "${it.userHandle.hashCode()}:${it.packageName}" }) { app ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable(
-                                        indication = null,
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        onClick = {
-                                            onSetSwipeAction(
-                                                dir,
-                                                SwipeAction(
-                                                    packageName = app.packageName,
-                                                    label = app.label,
-                                                )
-                                            )
-                                            pickingDirection = null
-                                        }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                app.icon?.let { icon ->
-                                    Image(
-                                        bitmap = icon,
-                                        contentDescription = app.label,
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
                                 }
-                                Text(
-                                    text = app.label,
-                                    fontSize = 13.sp,
-                                    color = FullWhite,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            }
+                            item(key = "open_app") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            onClick = {
+                                                onSetSwipeAction(
+                                                    dir,
+                                                    SwipeAction(
+                                                        packageName = selectedApp.packageName,
+                                                        label = selectedApp.label,
+                                                    )
+                                                )
+                                                pickingAppForShortcuts = null
+                                                pickingDirection = null
+                                            }
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    selectedApp.icon?.let { icon ->
+                                        Image(
+                                            bitmap = icon,
+                                            contentDescription = selectedApp.label,
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                    }
+                                    Text(
+                                        text = "Open ${selectedApp.label}",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = FullWhite,
+                                    )
+                                }
+                            }
+                            items(appShortcuts, key = { it.info.id }) { shortcut ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            onClick = {
+                                                onSetSwipeAction(
+                                                    dir,
+                                                    SwipeAction(
+                                                        packageName = selectedApp.packageName,
+                                                        label = "${selectedApp.label}: ${shortcut.label}",
+                                                        shortcutId = shortcut.info.id,
+                                                    )
+                                                )
+                                                pickingAppForShortcuts = null
+                                                pickingDirection = null
+                                            }
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    shortcut.icon?.let { icon ->
+                                        Image(
+                                            bitmap = icon,
+                                            contentDescription = shortcut.label,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                    }
+                                    Text(
+                                        text = shortcut.label,
+                                        fontSize = 13.sp,
+                                        color = FullWhite,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        } else {
+                            item(key = "none") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            onClick = {
+                                                onSetSwipeAction(dir, null)
+                                                pickingDirection = null
+                                            }
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "None (disabled)",
+                                        fontSize = 12.sp,
+                                        color = DimWhite,
+                                    )
+                                }
+                            }
+                            items(allApps, key = { "${it.userHandle.hashCode()}:${it.packageName}" }) { app ->
+                                val hasShortcuts = !onGetCachedShortcuts(app).isNullOrEmpty()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            onClick = {
+                                                if (hasShortcuts) {
+                                                    pickingAppForShortcuts = app
+                                                } else {
+                                                    onSetSwipeAction(
+                                                        dir,
+                                                        SwipeAction(
+                                                            packageName = app.packageName,
+                                                            label = app.label,
+                                                        )
+                                                    )
+                                                    pickingDirection = null
+                                                }
+                                            }
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        app.icon?.let { icon ->
+                                            Image(
+                                                bitmap = icon,
+                                                contentDescription = app.label,
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                        }
+                                        Text(
+                                            text = app.label,
+                                            fontSize = 13.sp,
+                                            color = FullWhite,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (hasShortcuts) {
+                                        Text(
+                                            text = "›",
+                                            fontSize = 14.sp,
+                                            color = SubtleWhite,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

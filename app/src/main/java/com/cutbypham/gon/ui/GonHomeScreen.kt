@@ -260,6 +260,7 @@ fun GonHomeScreen(
                 onCheckUpdate = onCheckUpdate,
                 onOpenUpdate = onOpenUpdate,
                 onSelectStyle = onChangeStyle,
+                onGetCachedShortcuts = onGetCachedShortcuts,
                 onSetSwipeAction = onSetSwipeAction,
                 onRestore = onUnhide,
                 onDismiss = { showSheet = false },
