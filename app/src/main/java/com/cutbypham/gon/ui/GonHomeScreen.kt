@@ -76,6 +76,7 @@ fun GonHomeScreen(
     onCheckUpdate: () -> Unit,
     onOpenUpdate: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit,
+    onGetCachedShortcuts: (AppEntry) -> List<ShortcutItem>?,
     onLoadShortcuts: suspend (AppEntry) -> List<ShortcutItem>,
     onLaunchShortcut: (ShortcutInfo, AppEntry) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
@@ -102,16 +103,18 @@ fun GonHomeScreen(
         showSheet = false
     }
 
-    // Load shortcuts asynchronously off the main thread so AppMenuSheet opens in 0 ms
+    // If already preloaded, show instantly on frame 0; only hit IO on cache miss.
     LaunchedEffect(menuApp) {
-        val current = menuApp
-        menuShortcuts = if (current != null) onLoadShortcuts(current) else emptyList()
+        val current = menuApp ?: return@LaunchedEffect
+        if (onGetCachedShortcuts(current) == null) {
+            menuShortcuts = onLoadShortcuts(current)
+        }
     }
 
     fun handleOpenMenu(app: AppEntry) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         lastHidden = null
-        menuShortcuts = emptyList()
+        menuShortcuts = onGetCachedShortcuts(app) ?: emptyList()
         menuApp = app
     }
 

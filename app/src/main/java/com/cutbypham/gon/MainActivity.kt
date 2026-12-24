@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     },
+                    onGetCachedShortcuts = { app -> repository.getCachedShortcuts(app) },
                     onLoadShortcuts = { app -> repository.getShortcuts(app) },
                     onLaunchShortcut = { shortcut, app ->
                         if (repository.launchShortcut(shortcut, app.packageName)) {
@@ -168,7 +169,10 @@ class MainActivity : ComponentActivity() {
     private fun refreshApps() {
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
-            apps = repository.loadApps()
+            val loaded = repository.loadApps()
+            apps = loaded
+            // Warm shortcut cache in background (most-used apps first) so long-press opens instantly.
+            repository.preloadShortcuts(loaded)
         }
     }
 }

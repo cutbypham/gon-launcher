@@ -43,15 +43,19 @@ class AppRepository(
     private val prefs: LauncherPreferences,
 ) {
     private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
+    private val shortcutCache = ConcurrentHashMap<String, List<ShortcutItem>>()
 
     private fun cacheKey(pkg: String, user: UserHandle): String = "${user.hashCode()}:$pkg"
 
     fun evictIcon(packageName: String?, user: UserHandle?) {
         if (packageName == null) return
         if (user != null) {
-            iconCache.remove(cacheKey(packageName, user))
+            val key = cacheKey(packageName, user)
+            iconCache.remove(key)
+            shortcutCache.remove(key)
         } else {
             iconCache.keys.removeIf { it.endsWith(":$packageName") }
+            shortcutCache.keys.removeIf { it.endsWith(":$packageName") }
         }
     }
 
@@ -93,8 +97,9 @@ class AppRepository(
             }
         }
 
-        // Prune uninstalled apps from the icon cache.
+        // Prune uninstalled apps from both caches.
         iconCache.keys.retainAll(seen)
+        shortcutCache.keys.retainAll(seen)
 
         // Descending order: index 0 is #1 most-used (placed in bottom-right thumb arc)
         result.sortedWith(
@@ -116,11 +121,41 @@ class AppRepository(
         }
     }
 
+    fun getCachedShortcuts(entry: AppEntry): List<ShortcutItem>? =
+        shortcutCache[cacheKey(entry.packageName, entry.userHandle)]
+
+    suspend fun preloadShortcuts(entries: List<AppEntry>) = withContext(Dispatchers.IO) {
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+        if (!launcherApps.hasShortcutHostPermission()) return@withContext
+        // Entries are already sorted most-used first, so thumb-zone apps warm up first.
+        for (entry in entries) {
+            if (entry.isHidden) continue
+            val key = cacheKey(entry.packageName, entry.userHandle)
+            if (!shortcutCache.containsKey(key)) {
+                shortcutCache[key] = fetchShortcutsInternal(launcherApps, entry)
+            }
+        }
+    }
+
     suspend fun getShortcuts(entry: AppEntry): List<ShortcutItem> = withContext(Dispatchers.IO) {
+        val key = cacheKey(entry.packageName, entry.userHandle)
+        shortcutCache[key]?.let { return@withContext it }
         try {
             val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
             if (!launcherApps.hasShortcutHostPermission()) return@withContext emptyList()
+            val items = fetchShortcutsInternal(launcherApps, entry)
+            shortcutCache[key] = items
+            items
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 
+    private fun fetchShortcutsInternal(
+        launcherApps: LauncherApps,
+        entry: AppEntry,
+    ): List<ShortcutItem> {
+        return try {
             val query = LauncherApps.ShortcutQuery().apply {
                 setQueryFlags(
                     LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
