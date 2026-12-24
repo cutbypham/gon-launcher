@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
 import com.cutbypham.gon.data.AppStyle
+import com.cutbypham.gon.data.UpdateState
 import com.cutbypham.gon.ui.theme.DimWhite
 import com.cutbypham.gon.ui.theme.FullWhite
 import com.cutbypham.gon.ui.theme.OledBlack
@@ -48,6 +49,10 @@ import com.cutbypham.gon.ui.theme.SurfaceElevated
 fun HiddenAppsSheet(
     hiddenApps: List<AppEntry>,
     currentStyle: AppStyle,
+    currentVersion: String,
+    updateState: UpdateState,
+    onCheckUpdate: () -> Unit,
+    onOpenUpdate: (String) -> Unit,
     onSelectStyle: (AppStyle) -> Unit,
     onRestore: (AppEntry) -> Unit,
     onDismiss: () -> Unit,
@@ -262,6 +267,50 @@ fun HiddenAppsSheet(
                         }
                     }
                 }
+            }
+
+            // Minimal manual GitHub Releases update row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x0DFFFFFF))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        onClick = {
+                            if (updateState is UpdateState.Available) {
+                                onOpenUpdate(updateState.downloadUrl)
+                            } else if (updateState !is UpdateState.Checking) {
+                                onCheckUpdate()
+                            }
+                        }
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Gon v$currentVersion",
+                    fontSize = 12.sp,
+                    color = DimWhite,
+                )
+                Text(
+                    text = when (updateState) {
+                        is UpdateState.Idle -> "Check update"
+                        is UpdateState.Checking -> "Checking..."
+                        is UpdateState.UpToDate -> "Up to date"
+                        is UpdateState.Available -> "Update to v${updateState.latestVersion}"
+                        is UpdateState.Error -> "Retry"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = when (updateState) {
+                        is UpdateState.Available -> Color(0xFF4ADE80)
+                        is UpdateState.Error -> Color(0xFFF87171)
+                        else -> FullWhite
+                    }
+                )
             }
         }
     }

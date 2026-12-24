@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.cutbypham.gon.data.AppEntry
 import com.cutbypham.gon.data.AppStyle
 import com.cutbypham.gon.data.ShortcutItem
+import com.cutbypham.gon.data.UpdateState
 import com.cutbypham.gon.ui.components.AppMenuSheet
 import com.cutbypham.gon.ui.components.HiddenAppsSheet
 import com.cutbypham.gon.ui.theme.DimWhite
@@ -62,6 +63,10 @@ import kotlin.math.sqrt
 fun GonHomeScreen(
     apps: List<AppEntry>,
     appStyle: AppStyle,
+    currentVersion: String,
+    updateState: UpdateState,
+    onCheckUpdate: () -> Unit,
+    onOpenUpdate: (String) -> Unit,
     onLaunch: (AppEntry) -> Unit,
     onLoadShortcuts: (AppEntry) -> List<ShortcutItem>,
     onLaunchShortcut: (ShortcutInfo, AppEntry) -> Unit,
@@ -202,6 +207,10 @@ fun GonHomeScreen(
             HiddenAppsSheet(
                 hiddenApps = hiddenApps,
                 currentStyle = appStyle,
+                currentVersion = currentVersion,
+                updateState = updateState,
+                onCheckUpdate = onCheckUpdate,
+                onOpenUpdate = onOpenUpdate,
                 onSelectStyle = onChangeStyle,
                 onRestore = onUnhide,
                 onDismiss = { showSheet = false },
